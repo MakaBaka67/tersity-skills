@@ -42,3 +42,20 @@ def test_scanner_excludes_named_directory(tmp_path: Path) -> None:
         text=True,
     )
     assert json.loads(output.stdout)["totals"]["files"] == 1
+
+
+def test_repeated_scans_exclude_only_the_output_file(tmp_path: Path) -> None:
+    (tmp_path / "app.py").write_text("value = 1\n", encoding="utf-8")
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "report.md").write_text("# Project notes\n", encoding="utf-8")
+    output = tmp_path / "report.md"
+    command = [sys.executable, str(SCANNER.resolve()), ".", "--output", "report.md"]
+
+    subprocess.run(command, cwd=tmp_path, check=True)
+    first = json.loads(output.read_text(encoding="utf-8"))
+    assert first["totals"]["files"] == 2
+    assert {item["path"] for item in first["largest_files"]} == {"app.py", "docs/report.md"}
+
+    subprocess.run(command, cwd=tmp_path, check=True)
+    assert json.loads(output.read_text(encoding="utf-8")) == first
