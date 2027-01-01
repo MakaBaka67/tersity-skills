@@ -28,6 +28,27 @@ def test_scanner_counts_and_finds_duplicate_blocks(tmp_path: Path) -> None:
     assert report["duplicate_blocks"][0]["estimated_excess_sloc"] >= 8
 
 
+def test_generated_file_counts_but_is_not_a_duplicate(tmp_path: Path) -> None:
+    block = "".join(f"value_{index} = {index}\n" for index in range(8))
+    for name in ("a.py", "b.py"):
+        (tmp_path / name).write_text(block, encoding="utf-8")
+    (tmp_path / "copy.py").write_text(f"# @generated\n{block}", encoding="utf-8")
+
+    output = subprocess.run(
+        [sys.executable, str(SCANNER), str(tmp_path)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    report = json.loads(output.stdout)
+    assert report["totals"]["files"] == 3
+    assert report["totals"]["loc"] == 25
+    assert report["totals"]["sloc"] == 24
+    assert report["generated_files_excluded_from_patterns"] == ["copy.py"]
+    (duplicate,) = report["duplicate_blocks"]
+    assert duplicate["occurrences"] == [{"path": "a.py", "line": 1}, {"path": "b.py", "line": 1}]
+
+
 def test_scanner_excludes_named_directory(tmp_path: Path) -> None:
     included = tmp_path / "src"
     excluded = tmp_path / "generated"
