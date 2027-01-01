@@ -160,9 +160,11 @@ def scan(
     content = {}
     generated = []
     for path in source_files(root, excludes):
-        if path == output:
-            continue
         try:
+            if output is not None and (
+                path == output or (path.is_symlink() and path.resolve() == output)
+            ):
+                continue
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
